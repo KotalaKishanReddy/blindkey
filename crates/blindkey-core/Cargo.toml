@@ -2,6 +2,9 @@
 name = "blindkey-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+description = "Encrypted API key vault and blind HTTP proxy so AI agents can use APIs without seeing keys"
+repository = "https://github.com/KotalaKishanReddy/blindkey"
 
 [dependencies]
 argon2 = "0.5"

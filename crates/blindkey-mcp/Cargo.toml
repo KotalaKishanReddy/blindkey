@@ -2,9 +2,12 @@
 name = "blindkey-mcp"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+description = "Fast stdio MCP server and CLI for BlindKey Vault"
+repository = "https://github.com/KotalaKishanReddy/blindkey"
 
 [dependencies]
-blindkey-core = { path = "../blindkey-core" }
+blindkey-core = { path = "../blindkey-core", version = "0.1.0" }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
