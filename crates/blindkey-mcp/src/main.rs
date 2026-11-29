@@ -201,6 +201,7 @@ fn run_cli(args: &[String]) -> i32 {
             println!(
                 "{}",
                 serde_json::to_string_pretty(&json!({
+                    "version": env!("CARGO_PKG_VERSION"),
                     "initialized": initialized,
                     "unlocked": unlocked,
                     "services": services
@@ -340,11 +341,131 @@ fn run_cli(args: &[String]) -> i32 {
             println!("Vault locked");
             0
         }
+        "install-opencode" => install_opencode_cli(),
         _ => {
-            eprintln!("Usage: blindkey-mcp [status|init|add|remove|lock] (no args = MCP stdio server)");
+            eprintln!("Usage: blindkey-mcp [status|init|unlock|lock|add|remove|install-opencode] (no args = MCP stdio server)");
             1
         }
     }
+}
+
+const PLUGIN_PKG_JSON: &str = include_str!("../../../opencode-plugin/package.json");
+const PLUGIN_INDEX_JS: &str = include_str!("../../../opencode-plugin/src/index.js");
+const PLUGIN_TUI_TSX: &str = include_str!("../../../opencode-plugin/src/tui.tsx");
+
+fn install_opencode_cli() -> i32 {
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+    let oc_dir = std::path::PathBuf::from(&home).join(".config").join("opencode");
+    let plugin_dir = oc_dir.join("blindkey-plugin");
+    let src_dir = plugin_dir.join("src");
+
+    if let Err(e) = std::fs::create_dir_all(&src_dir) {
+        eprintln!("Failed to create plugin dir: {e}");
+        return 1;
+    }
+    if let Err(e) = std::fs::write(plugin_dir.join("package.json"), PLUGIN_PKG_JSON)
+        .and_then(|_| std::fs::write(src_dir.join("index.js"), PLUGIN_INDEX_JS))
+        .and_then(|_| std::fs::write(src_dir.join("tui.tsx"), PLUGIN_TUI_TSX))
+    {
+        eprintln!("Failed to write plugin files: {e}");
+        return 1;
+    }
+
+    // Install JS deps (solid-js@^1.9.5 + @opentui/solid) using bun or npm
+    let installed_deps = std::process::Command::new("bun")
+        .args(["install"])
+        .current_dir(&plugin_dir)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+        || std::process::Command::new("npm")
+            .args(["install", "--no-audit", "--no-fund"])
+            .current_dir(&plugin_dir)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+
+    if !installed_deps {
+        eprintln!("Warning: could not run bun/npm install in {}", plugin_dir.display());
+    }
+
+    let plugin_url = format!("file://{}", plugin_dir.display());
+    let mcp_cmd = std::env::current_exe()
+        .ok()
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|| "blindkey-mcp".into());
+
+    // 1. Register MCP & plugin in opencode.jsonc (or opencode.json)
+    let jsonc_path = oc_dir.join("opencode.jsonc");
+    if jsonc_path.exists() {
+        if let Ok(mut raw) = std::fs::read_to_string(&jsonc_path) {
+            if !raw.contains("\"blindkey\"") {
+                let entry = format!(
+                    "\n    \"blindkey\": {{\n      \"type\": \"local\",\n      \"command\": [\"{mcp_cmd}\"],\n      \"enabled\": true\n    }},"
+                );
+                if let Some(idx) = raw.find("\"mcp\": {") {
+                    let pos = idx + "\"mcp\": {".len();
+                    raw = format!("{}{}{}", &raw[..pos], entry, &raw[pos..]);
+                }
+            }
+            if !raw.contains(&plugin_url) {
+                if let Some(pidx) = raw.find("\"plugins\": [") {
+                    let ppos = pidx + "\"plugins\": [".len();
+                    raw = format!("{}\"{plugin_url}\", {}", &raw[..ppos], &raw[ppos..]);
+                }
+            }
+            let _ = std::fs::write(&jsonc_path, raw);
+        }
+    } else {
+        let json_path = oc_dir.join("opencode.json");
+        let mut val: Value = std::fs::read_to_string(&json_path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| json!({}));
+        val["mcp"]["blindkey"] = json!({
+            "type": "local",
+            "command": [mcp_cmd],
+            "enabled": true
+        });
+        let plugins = val
+            .as_object_mut()
+            .unwrap()
+            .entry("plugins")
+            .or_insert_with(|| json!([]));
+        if let Some(arr) = plugins.as_array_mut() {
+            if !arr.iter().any(|x| x.as_str() == Some(&plugin_url)) {
+                arr.push(json!(plugin_url));
+            }
+        }
+        let _ = std::fs::write(&json_path, serde_json::to_string_pretty(&val).unwrap());
+    }
+
+    // 2. Register TUI plugin in cli.json
+    let cli_path = oc_dir.join("cli.json");
+    let mut cli_val: Value = std::fs::read_to_string(&cli_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| json!({ "$schema": "https://opencode.ai/v2/cli.json" }));
+    if let Some(obj) = cli_val.as_object_mut() {
+        let arr = obj.entry("plugins").or_insert_with(|| json!([]));
+        if let Some(a) = arr.as_array_mut() {
+            if !a.iter().any(|x| x.as_str() == Some(&plugin_url)) {
+                a.push(json!(plugin_url));
+            }
+        }
+    }
+    let _ = std::fs::write(&cli_path, serde_json::to_string_pretty(&cli_val).unwrap());
+
+    // 3. Add AGENTS.md instructions
+    let agents_path = oc_dir.join("AGENTS.md");
+    let existing = std::fs::read_to_string(&agents_path).unwrap_or_default();
+    if !existing.contains("<!-- BLINDKEY-START -->") {
+        let block = "\n<!-- BLINDKEY-START -->\n## BlindKey API Vault (`blindkey` MCP)\n- You have access to the user's saved API keys via the `blindkey` MCP server without ever seeing the raw keys.\n- Call `blindkey.list_services` to see available APIs, allowed hosts, and allowed HTTP methods.\n- Call `blindkey.api_request` to make authenticated requests. Never ask the user to paste API keys in chat.\n<!-- BLINDKEY-END -->\n";
+        let _ = std::fs::write(&agents_path, format!("{existing}{block}"));
+    }
+
+    println!("Installed BlindKey MCP + OpenCode sidebar plugin! Restart OpenCode to activate.");
+    0
 }
 
 fn flag_val(args: &[String], flag: &str) -> Option<String> {

@@ -1,6 +1,6 @@
 [package]
 name = "blindkey-mcp"
-version.workspace = true
+version = "0.1.1"
 edition.workspace = true
 license.workspace = true
 description = "Fast stdio MCP server and CLI for BlindKey Vault"

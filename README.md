@@ -9,43 +9,14 @@ Save your API keys once inside OpenCode's sidebar (`[+ Add API]` / `[Manage]`) w
 
 ---
 
-## Install for OpenCode CLI
+## Install for OpenCode CLI (2 commands)
 
-### 1. Install `blindkey-mcp` from crates.io
 ```bash
 cargo install blindkey-mcp
+blindkey-mcp install-opencode
 ```
 
-### 2. Clone the OpenCode Sidebar Plugin
-```bash
-git clone https://github.com/KotalaKishanReddy/blindkey.git
-cd blindkey/opencode-plugin && bun install
-```
-
-### 3. Register in OpenCode (`~/.config/opencode/`)
-Add `blindkey` to **`opencode.jsonc`** (or `opencode.json`):
-```jsonc
-{
-  "plugins": [
-    "file:///path/to/blindkey/opencode-plugin"
-  ],
-  "mcp": {
-    "blindkey": {
-      "type": "local",
-      "command": ["blindkey-mcp"],
-      "enabled": true
-    }
-  }
-}
-```
-And register the TUI sidebar in **`cli.json`**:
-```json
-{
-  "plugins": [
-    "file:///path/to/blindkey/opencode-plugin"
-  ]
-}
-```
+`blindkey-mcp install-opencode` automatically installs the sidebar plugin (`~/.config/opencode/blindkey-plugin`), configures `opencode.jsonc` / `cli.json` / `AGENTS.md`, and enables one-click updates right from the OpenCode sidebar.
 
 Restart `opencode`, open any session, and **▼ BlindKey** appears right below **MCP** in the right sidebar.
 

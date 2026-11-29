@@ -15,10 +15,23 @@ type ServiceSummary = {
 };
 
 type VaultStatus = {
+  version?: string;
   initialized: boolean;
   unlocked: boolean;
   services: ServiceSummary[];
 };
+
+function isNewerVersion(latest: string, current: string): boolean {
+  const a = latest.split(".").map((n) => parseInt(n, 10) || 0);
+  const b = current.split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
+}
 
 function findMcpBin(): string {
   const rel = "/mnt/linux_data/blindkey/target/release/blindkey-mcp";
@@ -61,15 +74,47 @@ export default {
       unlocked: false,
       services: [],
     });
+    const [updateVer, setUpdateVer] = createSignal<string | null>(null);
+    const [updating, setUpdating] = createSignal(false);
 
     const refresh = async () => {
       setStatus(await fetchStatus());
     };
 
+    const checkUpdate = async () => {
+      try {
+        const cur = status().version;
+        if (!cur) return;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3000);
+        const res = await fetch("https://crates.io/api/v1/crates/blindkey-mcp", {
+          headers: { "User-Agent": "blindkey-opencode-plugin" },
+          signal: ctrl.signal,
+        });
+        clearTimeout(t);
+        if (!res.ok) return;
+        const data = (await res.json()) as { crate?: { max_version?: string } };
+        const latest = data?.crate?.max_version;
+        if (latest && isNewerVersion(latest, cur)) {
+          setUpdateVer(latest);
+        } else {
+          setUpdateVer(null);
+        }
+      } catch {}
+    };
+
     await refresh();
+    void checkUpdate();
     const timer = setInterval(refresh, 3000);
-    onCleanup(() => clearInterval(timer));
-    api.lifecycle?.onDispose?.(() => clearInterval(timer));
+    const updateTimer = setInterval(() => void checkUpdate(), 30 * 60 * 1000);
+    onCleanup(() => {
+      clearInterval(timer);
+      clearInterval(updateTimer);
+    });
+    api.lifecycle?.onDispose?.(() => {
+      clearInterval(timer);
+      clearInterval(updateTimer);
+    });
 
     const showToast = (title: string, message: string, variant: "info" | "success" | "error") => {
       try {
@@ -305,6 +350,32 @@ export default {
                 {"[Manage]"}
               </text>
             </box>
+
+            <Show when={updateVer()}>
+              {(ver) => (
+                <text
+                  fg={theme.warning}
+                  onMouseUp={async () => {
+                    if (updating()) return;
+                    setUpdating(true);
+                    showToast("BlindKey Update", `Installing v${ver()}...`, "info");
+                    try {
+                      await execFileAsync("cargo", ["install", "blindkey-mcp", "--force"], { timeout: 180000 });
+                      await execFileAsync("blindkey-mcp", ["install-opencode"], { timeout: 60000 });
+                      setUpdateVer(null);
+                      await refresh();
+                      showToast("BlindKey Updated", `Updated to v${ver()} — restart OpenCode to reload`, "success");
+                    } catch (e) {
+                      showToast("Update Failed", String(e), "error");
+                    } finally {
+                      setUpdating(false);
+                    }
+                  }}
+                >
+                  {updating() ? "  ⟳ Updating..." : `  ↑ Update v${ver()} available`}
+                </text>
+              )}
+            </Show>
           </box>
         );
       },
