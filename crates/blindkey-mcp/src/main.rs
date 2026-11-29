@@ -228,9 +228,11 @@ fn run_cli(args: &[String]) -> i32 {
                     eprintln!("Init error: {e}");
                     return 1;
                 }
-            } else if let Err(e) = vault.unlock_auto() {
-                eprintln!("Unlock error: {e}");
-                return 1;
+            } else if vault.unlock_auto().is_err() {
+                if let Err(e) = vault.unlock("blindkey-local", true) {
+                    eprintln!("Unlock error: {e}");
+                    return 1;
+                }
             }
             let Some(name) = flag_val(args, "--name") else {
                 eprintln!("--name required");

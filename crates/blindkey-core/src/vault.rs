@@ -311,12 +311,6 @@ impl Vault {
     fn store_session_key(&self) {
         let Some(key) = &self.key else { return };
         let b64 = B64.encode(key.0);
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
-            if entry.set_password(&b64).is_ok() {
-                return;
-            }
-        }
-        // Fallback: 0600 session file when no OS keyring daemon is available
         let sp = session_token_path(&self.path);
         if fs::write(&sp, &b64).is_ok() {
             #[cfg(unix)]
@@ -325,30 +319,39 @@ impl Vault {
                 let _ = fs::set_permissions(&sp, fs::Permissions::from_mode(0o600));
             }
         }
+        if std::env::var("BLINDKEY_USE_KEYRING").ok().as_deref() == Some("1") {
+            if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
+                let _ = entry.set_password(&b64);
+            }
+        }
     }
 
     fn load_session_key(&self) -> Option<SecretKeyBytes> {
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
-            if let Ok(b64) = entry.get_password() {
-                if let Ok(bytes) = decode_fixed::<32>(&b64) {
-                    return Some(SecretKeyBytes(bytes));
-                }
-            }
-        }
         let sp = session_token_path(&self.path);
         if let Ok(b64) = fs::read_to_string(sp) {
             if let Ok(bytes) = decode_fixed::<32>(b64.trim()) {
                 return Some(SecretKeyBytes(bytes));
             }
         }
+        if std::env::var("BLINDKEY_USE_KEYRING").ok().as_deref() == Some("1") {
+            if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
+                if let Ok(b64) = entry.get_password() {
+                    if let Ok(bytes) = decode_fixed::<32>(&b64) {
+                        return Some(SecretKeyBytes(bytes));
+                    }
+                }
+            }
+        }
         None
     }
 
     fn clear_session_key(&self) {
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
-            let _ = entry.delete_credential();
-        }
         let _ = fs::remove_file(session_token_path(&self.path));
+        if std::env::var("BLINDKEY_USE_KEYRING").ok().as_deref() == Some("1") {
+            if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
+                let _ = entry.delete_credential();
+            }
+        }
     }
 }
 
