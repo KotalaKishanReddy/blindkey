@@ -1,0 +1,8 @@
+/target/
+/opencode-plugin/node_modules/
+/opencode-plugin/bun.lock
+*.bk
+*.session
+*.tmp
+__pycache__/
+.DS_Store

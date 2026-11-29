@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlindKey Vault</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="window">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="header-led"></span>
+        <span class="brand-name">BlindKey Vault</span>
+        <span class="status-pill" id="lcd-status">...</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="btn-opencode" title="Install into OpenCode CLI">OpenCode: <span id="lcd-opencode">...</span></button>
+        <button class="btn" id="btn-lock" style="display:none;">Lock</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" style="display:none;"></div>
+
+    <!-- Unlock / Init -->
+    <main id="auth-panel" class="card auth-card" style="display:none;">
+      <h2 id="auth-title">Unlock Vault</h2>
+      <p class="sub" id="auth-hint">Enter your master password to decrypt your keys.</p>
+      <input type="password" id="master-pw" placeholder="Master password" autofocus />
+      <label class="check">
+        <input type="checkbox" id="remember-session" checked />
+        <span>Keep unlocked in OS Keyring for OpenCode</span>
+      </label>
+      <button class="btn btn-accent" id="btn-auth-submit">Unlock</button>
+    </main>
+
+    <!-- Main Workspace -->
+    <main id="main-panel" class="workspace" style="display:none;">
+      <div class="tabs">
+        <button class="tab active" data-tab="keys">API Keys (<span id="lcd-count">0</span>)</button>
+        <button class="tab" data-tab="audit">Audit Log</button>
+      </div>
+
+      <section id="tab-keys" class="grid">
+        <div class="card">
+          <h3>Add API Key</h3>
+          <div class="field">
+            <label>Service Name</label>
+            <input type="text" id="svc-name" placeholder="github" />
+          </div>
+          <div class="field">
+            <label>API Key</label>
+            <input type="password" id="svc-key" placeholder="ghp_..." />
+          </div>
+          <div class="field">
+            <label>Allowed Host</label>
+            <input type="text" id="svc-hosts" placeholder="api.github.com" />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Auth Mode</label>
+              <select id="svc-mode">
+                <option value="bearer">Bearer</option>
+                <option value="header">Header</option>
+                <option value="query">Query</option>
+                <option value="basic">Basic</option>
+              </select>
+            </div>
+            <div class="field" id="header-param-wrap" style="display:none;">
+              <label id="header-param-label">Header</label>
+              <input type="text" id="svc-param" placeholder="x-api-key" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Methods</label>
+            <div class="methods">
+              <label><input type="checkbox" class="svc-method" value="GET" checked /> GET</label>
+              <label><input type="checkbox" class="svc-method" value="POST" checked /> POST</label>
+              <label><input type="checkbox" class="svc-method" value="PUT" /> PUT</label>
+              <label><input type="checkbox" class="svc-method" value="PATCH" /> PATCH</label>
+              <label><input type="checkbox" class="svc-method" value="DELETE" /> DELETE</label>
+            </div>
+          </div>
+          <div class="field">
+            <label>Note (optional)</label>
+            <input type="text" id="svc-desc" placeholder="GitHub REST API" />
+          </div>
+          <button class="btn btn-accent full" id="btn-save-svc">Save Key</button>
+        </div>
+
+        <div class="card">
+          <h3>Saved Services</h3>
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Host</th>
+                <th>Methods</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="services-tbody">
+              <tr><td colspan="4" class="muted">No API keys saved yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-audit" class="card" style="display:none;">
+        <h3>Recent Blind Requests</h3>
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Service</th>
+              <th>Request</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody">
+            <tr><td colspan="4" class="muted">No requests yet.</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Argon2id + XChaCha20-Poly1305</span>
+      <span id="lcd-path">~/.config/blindkey/vault.bk</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

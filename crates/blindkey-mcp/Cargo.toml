@@ -1,0 +1,11 @@
+[package]
+name = "blindkey-mcp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blindkey-core = { path = "../blindkey-core" }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }

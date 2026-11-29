@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BlindKey Vault",
+  "version": "0.1.0",
+  "identifier": "dev.blindkey.vault",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "BLINDKEY VAULT v1.0 // ZERO-LEAK API PROXY",
+        "width": 940,
+        "height": 660,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  }
+}
