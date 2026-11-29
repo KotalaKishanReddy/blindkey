@@ -349,9 +349,9 @@ fn run_cli(args: &[String]) -> i32 {
     }
 }
 
-const PLUGIN_PKG_JSON: &str = include_str!("../../../opencode-plugin/package.json");
-const PLUGIN_INDEX_JS: &str = include_str!("../../../opencode-plugin/src/index.js");
-const PLUGIN_TUI_TSX: &str = include_str!("../../../opencode-plugin/src/tui.tsx");
+const PLUGIN_PKG_JSON: &str = include_str!("../plugin/package.json");
+const PLUGIN_INDEX_JS: &str = include_str!("../plugin/src/index.js");
+const PLUGIN_TUI_TSX: &str = include_str!("../plugin/src/tui.tsx");
 
 fn install_opencode_cli() -> i32 {
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
